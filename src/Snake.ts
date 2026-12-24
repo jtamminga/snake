@@ -12,7 +12,6 @@ export class Snake {
   private _effects: Effects
   private _baseSpeed: number
   private _baseGold: number
-  private _preTail: Position
   private _curDirection: Direction | undefined
 
   public constructor(args: SnakeArgs) {
@@ -24,7 +23,6 @@ export class Snake {
 
     const startPos = new Position(args.startX, args.startY)
     this._segments = [startPos]
-    this._preTail = startPos
   }
 
   public get breed(): Breed<BreedUpgrade> {
@@ -65,15 +63,8 @@ export class Snake {
     return this._effects
   }
 
-  public get preTail(): Position {
-    return this._preTail
-  }
-
   public move(direction: Direction): void {
     const segments = this._segments
-
-    // store previous states
-    this._preTail = this.tail
 
     // only update direction if it isn't the opposite of current direction
     // provides some safety so we don't eat ourselves accidentially 

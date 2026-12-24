@@ -11,14 +11,14 @@ const movesStatEl = document.getElementById('moves-stat')!
 const goldStatEl = document.getElementById('gold-stat')!
 
 // engine
-const engine = new Engine({
+new Engine({
   canvas: canvasContext,
-  pxSize: 100,
+  pxSize: 50,
   pxPadding: 3,
-  worldWidth: 8,
-  worldHeight: 6,
-  baseUpdateInterval: 500,
-  snakeSpeedMult: 8,
+  worldWidth: 16,
+  worldHeight: 12,
+  baseUpdateInterval: 300,
+  snakeSpeedMult: 1,
   afterUpdate: context => {
     lengthStatEl.innerHTML = context.snakeLength.toString()
     movesStatEl.innerHTML = context.moves.toString()

@@ -1,5 +1,4 @@
 import { Layer, type LayerArgs } from './layers/index.js'
-import type { Input } from './utils/Input.js'
 
 
 export class GameOverMenu extends Layer<boolean> {

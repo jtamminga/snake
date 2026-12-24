@@ -10,6 +10,7 @@ import { Input } from './utils/index.js'
 export class Engine {
 
   // main objects
+  private _args: EngineArgs
   private _input: Input
   private _canvas: CanvasRenderingContext2D
   private _stack: LayerStack
@@ -27,13 +28,19 @@ export class Engine {
 
 
   public constructor(args: EngineArgs) {
+    this._args = args
 
     // 
     this._worldRenderedWidth = args.worldWidth * args.pxSize
     this._worldRenderedHeight = args.worldHeight * args.pxSize
 
-    // setup baseline canvas settings
+    // size the canvas to fit the world
+    // must happen before any other canvas settings since resizing resets them
     this._canvas = args.canvas
+    this._canvas.canvas.width = this._worldRenderedWidth
+    this._canvas.canvas.height = this._worldRenderedHeight
+
+    // setup baseline canvas settings
     this._canvas.textBaseline = 'middle'
     this._canvas.textAlign = 'center'
     this._canvas.shadowColor = 'black'
@@ -113,6 +120,7 @@ export class Engine {
   private createGame(snakeBreed: BreedType): Game {
     this._input.reset()
     this._game = new Game({
+      ...this._args,
       snakeBreed,
       input: this._input,
       canvas: this._canvas,
