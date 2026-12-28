@@ -1,9 +1,9 @@
 import type { BreedType } from './breed/index.js'
-import { Coin, Food, Stone } from './items/index.js'
 import { Layer, type LayerArgs } from './layers/index.js'
 import { Notifier } from './Notifier.js'
 import type { Snake } from './Snake.js'
-import { State } from './utils/index.js'
+import type { GameRenderer } from './render/index.js'
+import { clamp, colors, outlinedText, State } from './utils/index.js'
 import { World } from './World.js'
 
 
@@ -13,19 +13,17 @@ export class Game extends Layer<GameOverReason> {
   private _numUpdates: number
   private _notifier: Notifier
   private _world: World
+  private _renderer: GameRenderer
 
-  private readonly _pxPadding: number
   private readonly _pxSize: number
-  private readonly _halfPxSize: number
   private readonly _baseInterval: number
   private readonly _snakeSpeedMult: number
 
   public constructor(args: GameArgs) {
     super(args)
 
-    this._pxPadding = args.pxPadding
+    this._renderer = args.renderer
     this._pxSize = args.pxSize
-    this._halfPxSize = args.pxSize / 2
     this._baseInterval = args.baseUpdateInterval
     this._snakeSpeedMult = args.snakeSpeedMult
 
@@ -77,181 +75,61 @@ export class Game extends Layer<GameOverReason> {
   }
 
   public render(): void {
+    const snake = this._world.snake
+    this._renderer.render(this._canvas, {
+      snake,
+      items: this._world.items,
+      progress: this._progress
+    })
 
-    this.renderGrid()
-
-    // items
-    for (const item of this._world.items) {
-      if (item instanceof Coin) {
-        this.renderCoin(item)
-      }
-      else if (item instanceof Food) {
-        this.renderFood(item)
-      }
-      else if (item instanceof Stone) {
-        this.renderStone(item)
-      }
+    if (snake.alive) {
+      this.renderEffectTimer(snake)
     }
-
-    // snake
-    this.renderSnake(this._world.snake)
-
-    // notifications
     this.renderNotifications(this._notifier)
   }
 
-  private renderGrid(): void {
-    const canvas = this._canvas
-    const pxSize = this._pxSize
-    const width = this._width
-    const height = this._height
-    canvas.strokeStyle = 'rgb(45, 45, 45)'
-
-    // verticle lines
-    for (let i = 1; i < width - 1; i++) {
-      canvas.beginPath()
-      canvas.moveTo(i * pxSize, 0)
-      canvas.lineTo(i * pxSize, height)
-      canvas.stroke()
-    }
-
-    // horizontal lines
-    for (let i = 1; i < height - 1; i++) {
-      canvas.beginPath()
-      canvas.moveTo(0, i * pxSize)
-      canvas.lineTo(width, i * pxSize)
-      canvas.stroke();
-    }
-  }
-
-  private renderCoin(coin: Coin): void {
-    const canvas = this._canvas
-    const pxSize = this._pxSize
-
-    const radius = pxSize / 4
-    const offset = (pxSize - (radius*2)) / 2 // for centering
-    canvas.beginPath()
-    canvas.ellipse(
-      (coin.position.x * pxSize) + radius + offset,
-      (coin.position.y * pxSize) + radius + offset,
-      radius,
-      radius,
-      0, 0, 2 * Math.PI
-    )
-    canvas.fillStyle = 'rgba(255, 217, 0, 1)'
-    canvas.fill()
-    canvas.closePath()
-  }
-
-  private renderFood(food: Food): void {
-    const canvas = this._canvas
-    const pxSize = this._pxSize
-
-    const foodSize = this._halfPxSize
-    const offset = (pxSize - foodSize) / 2
-    canvas.fillStyle = `rgba(255, 153, 0, 1)`
-    canvas.fillRect(
-      food.position.x * pxSize + offset,
-      food.position.y * pxSize + offset,
-      foodSize,
-      foodSize
-    )
-  }
-
-  private renderStone(stone: Stone): void {
-    const canvas = this._canvas
-    const pxSize = this._pxSize
-    const halfPxSize = this._halfPxSize
-    const pxPadding = this._pxPadding
-
-    // don't render if stone doesn't exist
-    if (!stone.exists && !stone.justDestroyed) {
+  /**
+   * Show how many updates are left of the snake's power up
+   */
+  private renderEffectTimer(snake: Snake): void {
+    const remaining = snake.effects.rockEater?.remaining
+    if (remaining === undefined) {
       return
     }
 
-    canvas.fillStyle = `rgba(70, 70, 70, ${stone.spawning ? '0.3' : '1'})`
-    canvas.fillRect(
-      stone.position.x * pxSize + pxPadding,
-      stone.position.y * pxSize + pxPadding,
-      pxSize - (pxPadding * 2),
-      pxSize - (pxPadding * 2),
+    // keep it inside the world
+    const head = this._renderer.head
+    const y = head.y < 1.2 ? head.y + 0.95 : head.y - 0.8
+    this._canvas.font = '32px Tiny5'
+    outlinedText(
+      this._canvas,
+      // made more sense when it shows updates left
+      (remaining - 1).toString(),
+      head.x * this._pxSize,
+      y * this._pxSize,
+      colors.gold
     )
-
-    if (stone.spawning) {
-      canvas.font = '50px Tiny5'
-      canvas.fillStyle = `rgba(255, 255, 255, 0.1)`
-      canvas.fillText(
-        stone.updatesTillSpawn.toString(),
-        stone.position.x * pxSize + halfPxSize + 2,
-        stone.position.y * pxSize + halfPxSize
-      )
-    }
-  }
-
-  private renderSnake(snake: Snake): void {
-    const canvas = this._canvas
-    const pxSize = this._pxSize
-    const halfPxSize = this._halfPxSize
-    const pxPadding = this._pxPadding
-
-    // snake color
-    canvas.fillStyle = snake.alive
-      ? snake.effects.rockEater
-        ? 'rgba(255, 217, 0, 1)'
-        : 'green'
-      : 'red'
-
-    // render segments
-    for (const seg of snake.segments) {
-      canvas.fillRect(
-        seg.x * pxSize + pxPadding,
-        seg.y * pxSize + pxPadding,
-        pxSize - (pxPadding * 2),
-        pxSize - (pxPadding * 2),
-      )
-    }
-
-    // render snake effect timer
-    if (snake.effects.rockEater && snake.effects.rockEater.remaining !== undefined) {
-      const head = snake.head
-      canvas.font = '50px Tiny5'
-      canvas.fillStyle = `rgba(0, 0, 0, 0.1)`
-      canvas.fillText(
-        // made more sense when it shows updates left
-        (snake.effects.rockEater.remaining - 1).toString(),
-        head.x * pxSize + halfPxSize + 2,
-        head.y * pxSize + halfPxSize
-      )
-    }
   }
 
   private renderNotifications(notifier: Notifier): void {
     const canvas = this._canvas
     const pxSize = this._pxSize
-    const halfPxSize = this._halfPxSize
 
-    // render notifications
-    canvas.font = '22px Tiny5'
-    canvas.shadowBlur = 8
-    canvas.lineWidth = 1
+    canvas.font = '24px Tiny5'
     for (const notif of notifier.notifications) {
-      const yOffet = notif.updates * 10
-      // black shadow
-      canvas.strokeText(
+
+      // float up and fade out
+      const age = notif.updates + this._progress
+      canvas.globalAlpha = clamp((notif.duration - age) * 1.5)
+      outlinedText(
+        canvas,
         notif.message,
-        notif.position.x * pxSize + halfPxSize,
-        notif.position.y * pxSize + halfPxSize + yOffet
-      )
-      // white text
-      canvas.fillStyle = `rgba(255, 255, 255, 1)`
-      canvas.fillText(
-        notif.message,
-        notif.position.x * pxSize + halfPxSize,
-        notif.position.y * pxSize + halfPxSize + yOffet
+        clamp((notif.position.x + 0.5) * pxSize, 70, this._width - 70),
+        Math.max(20, (notif.position.y - 0.85) * pxSize - age * 14),
+        colors.text
       )
     }
-    canvas.shadowBlur = 0
-    canvas.lineWidth = 0
+    canvas.globalAlpha = 1
   }
 }
 
@@ -259,7 +137,7 @@ export class Game extends Layer<GameOverReason> {
 type GameArgs = LayerArgs & {
   snakeBreed: BreedType
   pxSize: number
-  pxPadding: number
+  renderer: GameRenderer
   worldWidth: number
   worldHeight: number
   baseUpdateInterval: number

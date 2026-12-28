@@ -2,7 +2,7 @@ import type { BreedUpgrade } from './breed/index.js'
 import { Layer, type LayerArgs } from './layers/index.js'
 import type { Snake } from './Snake.js'
 import { type UpgradeData } from './upgrades/index.js'
-import { getLines } from './utils/index.js'
+import { colors, getLines, outlinedText } from './utils/index.js'
 
 
 export class ShopMenu extends Layer<boolean> {
@@ -50,34 +50,63 @@ export class ShopMenu extends Layer<boolean> {
   public render(): void {
     const canvas = this._canvas
 
-    canvas.fillStyle = 'rgba(255, 217, 0, 0.8)'
+    canvas.fillStyle = 'rgba(8, 7, 16, 0.6)'
     canvas.fillRect(0, 0, this._width, this._height)
 
-    canvas.font = '100px Tiny5'
-    canvas.fillStyle = 'rgba(0, 0, 0, 1)'
-    canvas.fillText('shop', this._middle, 100)
+    // panel
+    const width = this._width * 0.72
+    const height = this._height - 80
+    const left = this._middle - width / 2
+    canvas.fillStyle = 'rgba(20, 17, 32, 0.93)'
+    canvas.fillRect(left, 40, width, height)
+    canvas.lineWidth = 3
+    canvas.strokeStyle = colors.goldDark
+    canvas.strokeRect(left + 7.5, 47.5, width - 15, height - 15)
+
+    canvas.font = '96px Tiny5'
+    outlinedText(canvas, 'shop', this._middle, 115, colors.gold, 6)
+    canvas.font = '32px Tiny5'
+    outlinedText(canvas, `${this._snake.gold} gold`, this._middle, 185, colors.text)
 
     // render upgrades
-    canvas.font = '50px Tiny5'
     for (let i = 0; i < this._items.length; i++) {
       const item = this._items[i]!
       const isActive = this._itemIndex === i
+      const y = i * 62 + 260
+
+      // highlight selected
+      if (isActive) {
+        canvas.fillStyle = 'rgba(250, 184, 52, 0.14)'
+        canvas.fillRect(left + 30, y - 28, width - 60, 56)
+        canvas.fillStyle = colors.gold
+        canvas.fillRect(left + 30, y - 28, 6, 56)
+      }
+
+      canvas.font = '42px Tiny5'
       canvas.fillStyle = item.available
         ? item.cost > this._snake.gold
-          ? 'rgba(160, 0, 0, 1)'
-          : 'rgba(0, 0, 0, 1)'
-        : 'rgba(0, 0, 0, 0.4)'
-      canvas.fillText(isActive ? `> ${item.name} <` : item.name, this._middle, (i * 50) + 200)
+          ? colors.danger
+          : colors.text
+        : colors.muted
+      canvas.textAlign = 'left'
+      canvas.fillText(item.name, left + 56, y)
+      canvas.textAlign = 'right'
+      canvas.fillText(item.available ? `${item.cost}g` : 'owned', left + width - 56, y)
+      canvas.textAlign = 'center'
     }
 
     // render description
     const selectedItem = this._items[this._itemIndex]!
-    canvas.font = '30px Tiny5'
-    canvas.fillStyle = 'rgba(0, 0, 0, 0.6)'
-    const lines = getLines(canvas, selectedItem.description + ` (${selectedItem.cost}g)`, this._width / 2)
+    canvas.font = '28px Tiny5'
+    canvas.fillStyle = colors.text
+    const lines = getLines(canvas, selectedItem.description, width - 120)
     for (let i = 0; i < lines.length; i++) {
-      canvas.fillText(lines[i]!, this._middle, (i * 30) + 500)
+      canvas.fillText(lines[i]!, this._middle, (i * 32) + 530)
     }
+
+    canvas.font = '22px Tiny5'
+    canvas.fillStyle = colors.muted
+    canvas.fillText('enter  buy      esc  close', this._middle, this._height - 72)
   }
 
 }

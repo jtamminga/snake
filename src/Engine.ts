@@ -3,6 +3,7 @@ import { Game, type Stats } from './Game.js'
 import { GameOverMenu } from './GameOverMenu.js'
 import { LayerStack } from './layers/index.js'
 import { MainMenu } from './MainMenu.js'
+import { GameRenderer } from './render/index.js'
 import { ShopMenu } from './ShopMenu.js'
 import { Input } from './utils/index.js'
 
@@ -14,6 +15,7 @@ export class Engine {
   private _input: Input
   private _canvas: CanvasRenderingContext2D
   private _stack: LayerStack
+  private _renderer: GameRenderer
   private _game?: Game
   
   // helpers
@@ -43,13 +45,13 @@ export class Engine {
     // setup baseline canvas settings
     this._canvas.textBaseline = 'middle'
     this._canvas.textAlign = 'center'
-    this._canvas.shadowColor = 'black'
 
     // game loop properties
     this._lastFrame = 0
 
     // initialize objects
     this._input = new Input()
+    this._renderer = new GameRenderer(args.worldWidth, args.worldHeight)
 
     // stacks
     this._stack = new LayerStack({
@@ -106,6 +108,7 @@ export class Engine {
 
   private createMainMenu(): MainMenu {
     const menu = new MainMenu({
+      renderer: this._renderer,
       input: this._input,
       canvas: this._canvas,
       width: this._worldRenderedWidth,
@@ -122,6 +125,7 @@ export class Engine {
     this._game = new Game({
       ...this._args,
       snakeBreed,
+      renderer: this._renderer,
       input: this._input,
       canvas: this._canvas,
       width: this._worldRenderedWidth,
@@ -203,11 +207,6 @@ type EngineArgs = {
    * how many pixels (width & height) a cell is when rendered
    */
   pxSize: number
-
-  /**
-   * number of pixels padding a cell in the world
-   */
-  pxPadding: number
 
   /**
    * callback that gets triggered after each update

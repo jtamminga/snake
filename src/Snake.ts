@@ -9,6 +9,7 @@ export class Snake {
   private _breed: Breed<BreedUpgrade>
   private _alive: boolean
   private _segments: Position[]
+  private _previousSegments: Position[]
   private _effects: Effects
   private _baseSpeed: number
   private _baseGold: number
@@ -23,6 +24,7 @@ export class Snake {
 
     const startPos = new Position(args.startX, args.startY)
     this._segments = [startPos]
+    this._previousSegments = this._segments
   }
 
   public get breed(): Breed<BreedUpgrade> {
@@ -59,19 +61,33 @@ export class Snake {
     return this._segments
   }
 
+  /**
+   * Where the snake was before the last move.
+   * Same instance as `segments` if the snake didn't get to move (because it bit itself)
+   */
+  public get previousSegments(): ReadonlyArray<Position> {
+    return this._previousSegments
+  }
+
+  public get direction(): Direction {
+    return this._curDirection ?? 'right'
+  }
+
   public get effects(): Effects {
     return this._effects
   }
 
   public move(direction: Direction): void {
     const segments = this._segments
+    this._previousSegments = segments
 
     // only update direction if it isn't the opposite of current direction
     // provides some safety so we don't eat ourselves accidentially 
     const newDirection = this._curDirection === Direction.opposite(direction)
       ? this._curDirection
       : direction
-    
+    this._curDirection = newDirection
+
     // updated head
     const updatedHead = this.head.apply(newDirection)
 
@@ -92,9 +108,6 @@ export class Snake {
 
     // update effects
     this._effects.update()
-
-    // update current direction
-    this._curDirection = newDirection
   }
 
   public teleport(position: Position): void {

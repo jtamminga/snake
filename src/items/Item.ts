@@ -54,6 +54,10 @@ export abstract class Item {
       : this._updates >= this._duration
   }
 
+  public get spawningDuration(): number {
+    return this._spawningDuration
+  }
+
   public get updatesTillSpawn(): number {
     return this._spawningDuration - this._updates
   }
