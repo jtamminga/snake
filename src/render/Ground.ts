@@ -44,7 +44,7 @@ export class Ground {
         target.plot(
           Math.round(blade.x + lean * t * t),
           Math.round(blade.y - i),
-          2 + i * 0.5,
+          2 + i * 0.25,
           color[0], color[1], color[2],
           lean * 0.12, -0.25, 0, 0
         )

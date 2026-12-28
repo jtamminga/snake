@@ -44,6 +44,7 @@ Colors in `palette.ts` are unlit, so they look much brighter there than in the g
 The game still updates in discrete steps. Between updates, `progress` goes from 0 to 1 and the renderer animates from the previous state to the current one. The snake moves during the first 42% of an update, then waits.
 
 - **Rocks** crack the ground, push up over their 5 warning updates, then erupt.
+- **Eaten rocks** split into pieces that slide apart and sink into the ground.
 - **Coins** pop out of a puff of smoke.
 - **Food** sprouts leaves, then grows a fruit.
 - **The snake** breathes, sways, blinks, flicks its tongue and looks at food.
@@ -63,6 +64,7 @@ Coins and food can be eaten as soon as they appear, even if their animation is s
 |---|---|
 | How snappy movement is | `MOVE_PORTION` in `GameRenderer.ts` (1 is constant movement) |
 | Overall brightness | `AMBIENT` and `MOON_COLOR` in `Lighting.ts` |
+| Length of moon shadows | `MOON_SLOPE` in `Lighting.ts` (lower is longer) |
 | Number of light bands | `LIGHT_BANDS` in `Lighting.ts` |
 | Colors | `palette.ts` |
 | Snake thickness | `BODY_RADIUS` in `SnakePainter.ts` |

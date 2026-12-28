@@ -74,6 +74,7 @@ export class GameRenderer {
       this._currentSnake = snake
       this._snake = new SnakePainter(CELL)
       this._particles.clear()
+      this._items.clear()
       this._diedAt = undefined
       this._shake = 0
     }
@@ -100,9 +101,11 @@ export class GameRenderer {
         this._snake.swallow(time)
       }
       if (event === 'erupted' || event === 'shattered') {
-        this._shake = Math.max(this._shake, event === 'erupted' ? 1.3 : 2)
+        this._shake = Math.max(this._shake, event === 'erupted' ? 1.3 : 0.8)
       }
     }
+
+    this._items.renderBroken(buffer, time)
 
     // snake
     const food = items.find(item => item instanceof Food && item.exists)

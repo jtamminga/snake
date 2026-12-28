@@ -230,6 +230,9 @@ out vec4 outColor;
 const vec3 AMBIENT = vec3(0.26, 0.28, 0.41);
 const vec3 MOON_COLOR = vec3(0.50, 0.66, 0.88);
 const vec3 MOON_DIR = vec3(-0.52, -0.60, 0.61);
+// how high the moon is when casting shadows, lower means longer shadows
+// (separate from MOON_DIR so the ground doesn't get darker as well)
+const float MOON_SLOPE = 0.36;
 const float LIGHT_BANDS = 9.0;
 
 float heightAt(vec2 p) {
@@ -256,15 +259,14 @@ float noise(vec2 p) {
 float canopy(vec2 p) {
   vec2 sway = vec2(sin(uTime * 0.35), cos(uTime * 0.27)) * 3.0;
   float n = noise((p + sway) * 0.022) * 0.65 + noise((p - sway * 1.6) * 0.06) * 0.35;
-  return mix(0.5, 1.3, floor(smoothstep(0.36, 0.64, n) * 4.0 + 0.5) / 4.0);
+  return mix(0.6, 1.2, floor(smoothstep(0.36, 0.64, n) * 4.0 + 0.5) / 4.0);
 }
 
 float moonShadow(vec2 p, float h) {
   vec2 dir = normalize(MOON_DIR.xy);
-  float rise = MOON_DIR.z / length(MOON_DIR.xy);
-  for (int i = 1; i <= 16; i++) {
+  for (int i = 1; i <= 36; i++) {
     float dist = float(i) * 1.25;
-    if (heightAt(p + dir * dist) > h + 0.9 + dist * rise) return 0.12;
+    if (heightAt(p + dir * dist) > h + 0.9 + dist * MOON_SLOPE) return 0.05;
   }
   return 1.0;
 }
@@ -301,7 +303,7 @@ void main() {
 
   // moon
   // leaves only shade the ground, rocks & snake always need to be easy to see
-  float shade = mix(canopy(p), 1.45, smoothstep(4.0, 7.0, h));
+  float shade = mix(canopy(p), 1.05, smoothstep(4.0, 7.0, h));
   float moonFacing = max(dot(normal, MOON_DIR), 0.0);
   float moon = moonFacing > 0.0 ? moonShadow(p, h) * shade : 0.0;
   vec3 light = AMBIENT * (0.7 + 0.3 * normal.z) + MOON_COLOR * moonFacing * moon;

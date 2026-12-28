@@ -5,13 +5,16 @@ import type { Light } from './Lighting.js'
 import { hash, noise } from './noise.js'
 import { palette, shade } from './palette.js'
 import type { Particles } from './Particles.js'
-import { createSprite, type Sprite } from './Sprite.js'
+import { createSprite, type Sprite, type Texel } from './Sprite.js'
 
 
 /** how far the head needs to be into its move before it reaches an item */
 const EATEN_AT = 0.6
 /** how much of a rock already sticks out before it erupts */
 const PEEK = 0.42
+const ROCK_SIZE = 21
+/** seconds it takes for a broken rock to disappear */
+const BREAK_DURATION = 0.9
 
 
 export class ItemPainter {
@@ -22,12 +25,35 @@ export class ItemPainter {
   private readonly _coin = createCoin()
   private readonly _fruit = createFruit()
   private readonly _leaves = createLeaves()
+  private _broken: BrokenRock[] = []
   private _states = new WeakMap<Item, ItemState>()
   private _count = 0
 
   public constructor(cell: number, particles: Particles) {
     this._cell = cell
     this._particles = particles
+  }
+
+  public clear(): void {
+    this._broken = []
+  }
+
+  /**
+   * Pieces of broken rocks sliding apart and sinking into the ground.
+   * Separate from items since the item itself is gone before this is done.
+   */
+  public renderBroken(buffer: GBuffer, time: number): void {
+    this._broken = this._broken.filter(rock => time - rock.since < BREAK_DURATION)
+    for (const { rock, x, y, since } of this._broken) {
+      const age = (time - since) / BREAK_DURATION
+      const apart = easeOutCubic(age * 1.8) * 6
+      const sinking = clamp((age - 0.25) / 0.75) ** 2
+      for (const shard of rock.shards) {
+        buffer.stamp(shard.sprite, x + shard.x * apart, y + shard.y * apart, {
+          lift: -1.5 - sinking * shard.sprite.maxHeight
+        })
+      }
+    }
   }
 
   public render(buffer: GBuffer, lights: Light[], item: Item, args: ItemPainterArgs): ItemEvent | undefined {
@@ -116,19 +142,27 @@ export class ItemPainter {
   private renderRock(buffer: GBuffer, lights: Light[], stone: Stone, state: ItemState, args: ItemPainterArgs): ItemEvent | undefined {
     const { time, delta, step, progress } = args
     const cell = this._cell
-    const sprite = this._rocks[state.seed % this._rocks.length]!
+    const rock = this._rocks[state.seed % this._rocks.length]!
+    const sprite = rock.sprite
     let { x, y } = this.center(stone)
     let event: ItemEvent | undefined
 
     // eaten by snake
-    if (stone.consumed && step >= EATEN_AT) {
-      if (state.gone === undefined) {
-        state.gone = time
-        this._particles.debris(x, y, 34, palette.rock, 1.1)
-        this._particles.smoke(x, y, 7, 34, 5)
-        event = 'shattered'
+    if (stone.consumed) {
+      if (state.gone !== undefined) {
+        return undefined
       }
-      return event
+
+      // still whole until the snake visually gets there
+      if (step < EATEN_AT) {
+        buffer.stamp(sprite, x, y)
+        return undefined
+      }
+      state.gone = time
+      this._broken.push({ rock, x, y, since: time })
+      this._particles.debris(x, y, 12, palette.rock, 0.7)
+      this._particles.smoke(x, y, 5, 40, 3)
+      return 'shattered'
     }
 
     // still in the ground
@@ -239,7 +273,7 @@ export class ItemPainter {
 /**
  * Made by cutting pieces off of a block, which is what gives it the flat faces
  */
-function createRock(seed: number): Sprite {
+function createRock(seed: number): Rock {
   const cuts = Array.from({ length: 9 }, (_, i) => {
     const angle = (i + hash(i, 0, seed + 60) * 0.8) / 9 * Math.PI * 2
     return {
@@ -251,7 +285,7 @@ function createRock(seed: number): Sprite {
   })
   const tiltX = (hash(1, 2, seed + 60) - 0.5) * 0.35
   const tiltY = (hash(1, 3, seed + 60) - 0.5) * 0.35
-  return createSprite(21, (x, y) => {
+  const texelAt = (x: number, y: number): Texel | undefined => {
     let height = 9 + x * tiltX + y * tiltY
     for (const cut of cuts) {
       height = Math.min(height, (cut.distance - x * cut.x - y * cut.y) * cut.slope)
@@ -272,7 +306,22 @@ function createRock(seed: number): Sprite {
       color: crack ? palette.rock[0]! : shade(palette.rock, value),
       gloss: 0.15
     }
+  }
+
+  // split it up for when it breaks, each pixel belongs to the closest piece
+  const centers = Array.from({ length: 6 }, (_, i) => {
+    const angle = (i + hash(i, 4, seed + 60) * 0.7) / 6 * Math.PI * 2
+    return { x: Math.cos(angle), y: Math.sin(angle) }
   })
+  const closest = (x: number, y: number) => centers.reduce((best, center) =>
+    x * center.x + y * center.y > x * best.x + y * best.y ? center : best)
+  return {
+    sprite: createSprite(ROCK_SIZE, texelAt),
+    shards: centers.map(center => ({
+      ...center,
+      sprite: createSprite(ROCK_SIZE, (x, y) => closest(x, y) === center ? texelAt(x, y) : undefined)
+    }))
+  }
 }
 
 
@@ -331,6 +380,17 @@ function createLeaves(): Sprite {
 }
 
 
+type Rock = {
+  sprite: Sprite
+  /** pieces of the rock, and the direction they go when it breaks */
+  shards: ReadonlyArray<{ sprite: Sprite, x: number, y: number }>
+}
+type BrokenRock = {
+  rock: Rock
+  x: number
+  y: number
+  since: number
+}
 type ItemState = {
   /** when we first saw the item, in seconds */
   since: number

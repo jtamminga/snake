@@ -17,6 +17,10 @@ const DEATH_DURATION = 1.1
 /** distance between slices of the body, and how far a slice reaches (in art pixels) */
 const SLICE_SPACING = 1.5
 const SLICE_REACH = 2.4
+/** how tall the head is, the body is about 7 */
+const HEAD_HEIGHT = 5
+/** where the body starts (in cells), any closer and it would stick out of the mouth */
+const NECK_START = 0.2
 
 
 /**
@@ -72,7 +76,7 @@ export class SnakePainter {
     const glow = this._gold * 0.3 * (1 - death) + hurt * 0.6
     const spacing = SLICE_SPACING / cell
 
-    for (let d = length; d >= 0; d -= spacing) {
+    for (let d = length; d >= NECK_START; d -= spacing) {
       const at = headAt + d
       const rounding = clamp(d)
       const [x, y] = this._path.at(at, rounding)
@@ -86,11 +90,11 @@ export class SnakePainter {
       let radius = lerp(TAIL_RADIUS, BODY_RADIUS, Math.sqrt(tail) * 0.5 + tail * 0.5)
       // neck
       radius *= 1 - 0.16 * Math.exp(-((d - 0.42) ** 2) / 0.03)
-      // breathing & swallowing
+      // breathing & swallowing (only behind the head, otherwise it sticks out above it)
       const calm = 1 - death
       radius *= 1 + Math.sin(time * 2.6 - d * 1.1) * 0.05 * calm
       for (const start of this._bulges) {
-        radius += Math.exp(-((d - (time - start) * SWALLOW_SPEED) ** 2) / 0.12) * 2.2
+        radius += Math.exp(-((d - (time - start) * SWALLOW_SPEED) ** 2) / 0.12) * 2.2 * clamp((d - 0.4) / 0.4)
       }
 
       // slither a little
@@ -252,7 +256,7 @@ export class SnakePainter {
         }
 
         buffer.plot(
-          x, y, 3.5 + height,
+          x, y, 3 + height,
           color[0], color[1], color[2],
           nf * cos - ns * sin, nf * sin + ns * cos,
           emissive, gloss
@@ -371,8 +375,8 @@ function headHeight(forward: number, side: number, jaw: number): number {
   if (width <= 0.3 || Math.abs(edge) >= 1) {
     return 0
   }
-  const brow = Math.exp(-((Math.abs(side) - 4.2) ** 2 + (forward - 1.2) ** 2) / 5) * 1.4
-  const height = 1.5 + 7.5 * Math.sqrt(1 - edge * edge) * (1 - Math.max(0, forward) * 0.045) + brow
+  const brow = Math.exp(-((Math.abs(side) - 4.2) ** 2 + (forward - 1.2) ** 2) / 5) * 0.9
+  const height = 1.5 + HEAD_HEIGHT * Math.sqrt(1 - edge * edge) * (1 - Math.max(0, forward) * 0.045) + brow
   return inMouth(forward, side, jaw) ? height * 0.45 : height
 }
 
